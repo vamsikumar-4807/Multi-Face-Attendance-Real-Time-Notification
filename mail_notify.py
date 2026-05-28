@@ -2,61 +2,104 @@ import smtplib
 import pandas as pd
 from email.message import EmailMessage
 from datetime import date
+import os
 
-def send_mails():
 
+def send_mails() -> list:
+    """
+    Compare attendance.csv against students.csv, find absentees,
+    and send an email to each one.
+    Returns a list of absent student names.
+    """
     print("📧 Mail system started...")
 
-    students = pd.read_csv("students.csv")
-    attendance = pd.read_csv("attendance.csv")
+    # ── Load data ─────────────────────────────────────────────────────────────
+    try:
+        students = pd.read_csv("students.csv")
+    except FileNotFoundError:
+        print("⚠️  students.csv not found — skipping mail.")
+        return []
 
-    # present names
-    present_names = attendance["name"].str.lower().tolist()
+    try:
+        attendance = pd.read_csv("attendance.csv")
+    except FileNotFoundError:
+        print("⚠️  attendance.csv not found — skipping mail.")
+        return []
 
-    # find absentees
+    # Normalise column names to lower-case (defensive)
+    students.columns   = [c.strip().lower() for c in students.columns]
+    attendance.columns = [c.strip().lower() for c in attendance.columns]
+
+    if "name" not in attendance.columns:
+        print("⚠️  attendance.csv has no 'name' column — skipping mail.")
+        return []
+
+    # ── Find absentees ────────────────────────────────────────────────────────
+    present_names   = set(attendance["name"].str.strip().str.lower().tolist())
     absent_students = students[
-        ~students["name"].str.lower().isin(present_names)
+        ~students["name"].str.strip().str.lower().isin(present_names)
     ]
 
-    sender_email = "pydah.attendance.system@gmail.com"
-    sender_password = "wmrv xwrb dnyo btlg"   # 🔐 PUT GMAIL APP PASSWORD HERE
+    if absent_students.empty:
+        print("✅ Everyone is present — no mails to send.")
+        return []
 
-    server = smtplib.SMTP("smtp.gmail.com", 587)
-    server.starttls()
-    server.login(sender_email, sender_password)
+    # ── SMTP setup ────────────────────────────────────────────────────────────
+    SENDER_EMAIL    = "pydah.attendance.system@gmail.com"
+    SENDER_PASSWORD = "wmrv xwrb dnyo btlg"   # Gmail App Password
 
-    today = date.today().strftime("%d-%m-%Y")
+    try:
+        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=20)
+        server.ehlo()
+        server.starttls()
+        server.login(SENDER_EMAIL, SENDER_PASSWORD)
+    except Exception as e:
+        print(f"❌ SMTP login failed: {e}")
+        return []
 
+    today         = date.today().strftime("%d-%m-%Y")
     absentee_names = []
 
-    for index, row in absent_students.iterrows():
+    for _, row in absent_students.iterrows():
+        name  = str(row.get("name",  "Student")).strip()
+        email = str(row.get("email", "")).strip()
+
+        if not email or "@" not in email:
+            print(f"⚠️  Skipping {name} — invalid/missing email.")
+            continue
 
         msg = EmailMessage()
-        msg["From"] = sender_email
-        msg["To"] = row["email"]
-        msg["Subject"] = "Attendance Alert"
+        msg["From"]    = SENDER_EMAIL
+        msg["To"]      = email
+        msg["Subject"] = f"Attendance Alert — {today}"
 
-        msg.set_content(f"""
-This is an automated message from Pydah College.
+        msg.set_content(f"""\
+This is an automated message from Pydah College Attendance System.
 
-Dear {row['name']},
+Dear {name.capitalize()},
 
-You were marked ABSENT today.
-Please make sure that your attendance is mandatory
-A strict action will be taken for repeated absentees
+You were marked ABSENT on {today}.
 
-If there is any issue, please contact  Pydah College CSE Dept.
+Please ensure your attendance is maintained as per college norms.
+Strict action will be taken for repeated absentees.
+
+If this is incorrect, please contact the CSE Department immediately.
 
 Regards,
-Pydah College
+Pydah College — CSE Department
 """)
 
-        server.send_message(msg)
-        print("Mail sent to:", row["name"])
+        try:
+            server.send_message(msg)
+            print(f"✉  Mail sent → {name} ({email})")
+            absentee_names.append(name)
+        except Exception as e:
+            print(f"⚠️  Failed to mail {name}: {e}")
 
-        absentee_names.append(row["name"])
+    try:
+        server.quit()
+    except Exception:
+        pass
 
-    server.quit()
-    print("✅ Mail system finished.")
-
+    print(f"✅ Mail system finished. Absentees notified: {absentee_names}")
     return absentee_names

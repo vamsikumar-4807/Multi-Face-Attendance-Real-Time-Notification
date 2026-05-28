@@ -1,110 +1,89 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Face Attendance</title>
     <link rel="stylesheet" href="/static/css/style.css">
-    <!-- Font Awesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .capture-options {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 10px;
+        }
+        .photo-btn  { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 10px 20px rgba(59,130,246,0.4), inset 0 2px 0 rgba(255,255,255,0.2); }
+        .photo-btn:hover { background: linear-gradient(135deg, #60a5fa, #2563eb); box-shadow: 0 15px 25px rgba(59,130,246,0.5); }
+        .video-btn  { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 10px 20px rgba(109,40,217,0.4), inset 0 2px 0 rgba(255,255,255,0.2); }
+        .video-btn:hover { background: linear-gradient(135deg, #a78bfa, #7c3aed); box-shadow: 0 15px 25px rgba(109,40,217,0.5); }
+        .card.dashboard { width: 420px; }
+    </style>
 </head>
 <body>
 
-<!-- Profile Dropdown Menu in Top Right -->
+<!-- Profile Menu -->
 <div class="profile-menu">
     <div class="profile-icon" onclick="toggleDropdown()">
-        <img src="https://ui-avatars.com/api/?name={{ session['user'] }}&background=3b82f6&color=fff&rounded=true&size=50" alt="Profile" />
+        <img src="https://ui-avatars.com/api/?name={{ session['user'] }}&background=3b82f6&color=fff&rounded=true&size=50" alt="Profile">
     </div>
     <div class="dropdown-content" id="myDropdown">
         <div class="dropdown-email">
-            <i class="fa-solid fa-envelope" style="margin-right:8px; color:#60a5fa;"></i>
+            <i class="fa-solid fa-envelope" style="margin-right:8px;color:#60a5fa;"></i>
             {{ session['user'] }}
         </div>
-        <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.1); margin: 10px 0;">
+        <hr style="border:0;border-top:1px solid rgba(255,255,255,0.1);margin:10px 0;">
         <a href="/logout">
-            <i class="fa-solid fa-sign-out-alt" style="margin-right:8px; color:#ef4444;"></i>
-            Logout
+            <i class="fa-solid fa-sign-out-alt" style="margin-right:8px;color:#ef4444;"></i> Logout
         </a>
     </div>
 </div>
 
-<style>
-    .card.dashboard.expanded { width: 700px; max-width: 95%; transition: width 0.3s ease; }
-</style>
-<div class="card dashboard {{ 'expanded' if show_feed else '' }}">
-    <!-- Welcome Animation Section -->
+<div class="card dashboard">
+    <!-- Welcome section -->
     <div id="welcome-section" class="welcome-container">
         <h1 class="welcome-text">Welcome</h1>
-        <p class="subtitle" style="margin-top:-10px">{{ session['user'] }}</p>
+        <p class="subtitle" style="margin-top:-10px;">{{ session['user'] }}</p>
         <div class="loader-line"></div>
     </div>
 
-    <!-- Capture Buttons Section (Hidden initially) -->
+    <!-- Attendance options (shown after 2 s) -->
     <div id="capture-section" style="display:none;" class="fade-in-section">
-        <h2 style="margin-bottom:30px; font-weight:800; font-size:24px; text-transform:uppercase; letter-spacing:1px; color:#ffffff; text-shadow:0 2px 10px rgba(0,0,0,0.5);">Attendance Options</h2>
-        
+        <h2 style="margin-bottom:28px;font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:1px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.5);">
+            Attendance Options
+        </h2>
+
         <div class="capture-options">
-            <a href="/start_photo" style="text-decoration:none;">
-                <button class="capture-btn photo-btn">
+            <a href="/capture" style="text-decoration:none;">
+                <button id="btn-photo" class="capture-btn photo-btn">
                     <i class="fa-solid fa-camera" style="margin-right:10px;"></i> Photo Capture
                 </button>
             </a>
-            
-            <a href="/start_video" style="text-decoration:none; margin-top:20px; display:block;">
-                <button class="capture-btn video-btn">
-                    <i class="fa-solid fa-video" style="margin-right:10px;"></i> Video Capture
+            <a href="/capture_video" style="text-decoration:none;">
+                <button id="btn-video" class="capture-btn video-btn">
+                    <i class="fa-solid fa-video" style="margin-right:10px;"></i> Video Capture (30 s)
                 </button>
             </a>
         </div>
     </div>
-
-    <!-- Video Feed Section (Shown via Jinja Logic) -->
-    {% if show_feed %}
-    <div id="feed-section" style="text-align: center; margin-top:10px; display:block;" class="fade-in-section">
-        <h2 style="margin-bottom:15px; font-weight:700; font-size:20px; color:#ffffff;">Live Camera Feed</h2>
-        <img src="/video_feed" style="border-radius:15px; border: 2px solid rgba(255,255,255,0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 100%; width: 640px;">
-        <br>
-        <button onclick="stopAndDownload()" class="capture-btn" style="background: linear-gradient(135deg, #ef4444, #dc2626); margin-top: 20px;">
-            <i class="fa-solid fa-stop" style="margin-right:10px;"></i> Stop Capture & Download
-        </button>
-    </div>
-    {% endif %}
 </div>
 
 <script>
     function toggleDropdown() {
         document.getElementById("myDropdown").classList.toggle("show");
     }
-
-    // Close the dropdown if the user clicks outside of it
-    window.onclick = function(event) {
-        if (!event.target.matches('.profile-icon') && !event.target.closest('.profile-icon')) {
-            var dropdowns = document.getElementsByClassName("dropdown-content");
-            for (var i = 0; i < dropdowns.length; i++) {
-                var openDropdown = dropdowns[i];
-                if (openDropdown.classList.contains('show')) {
-                    openDropdown.classList.remove('show');
-                }
-            }
+    window.onclick = function(e) {
+        if (!e.target.matches('.profile-icon') && !e.target.closest('.profile-icon')) {
+            var dd = document.getElementById("myDropdown");
+            if (dd.classList.contains("show")) dd.classList.remove("show");
         }
-    }
+    };
 
-    // Welcome animation logic
-    var isFeedActive = document.getElementById("feed-section") !== null;
-    
-    if (!isFeedActive) {
-        setTimeout(function() {
-            document.getElementById("welcome-section").style.display = "none";
-            document.getElementById("capture-section").style.display = "block";
-        }, 2000);
-    } else {
+    // Show capture buttons after 2 s welcome animation
+    setTimeout(function () {
         document.getElementById("welcome-section").style.display = "none";
-        document.getElementById("capture-section").style.display = "none";
-    }
-
-    function stopAndDownload() {
-        document.getElementById("feed-section").innerHTML = "<h2 style='color:white; margin-top:20px;'>Camera Stopped. Downloading Report...</h2><br><a href='/dashboard'><button class='capture-btn' style='margin-top:20px;'><i class='fa-solid fa-arrow-left' style='margin-right:10px;'></i> Back to Dashboard</button></a>";
-        window.location.href = "/stop_photo";
-    }
+        document.getElementById("capture-section").style.display = "block";
+    }, 2000);
 </script>
-
 </body>
 </html>

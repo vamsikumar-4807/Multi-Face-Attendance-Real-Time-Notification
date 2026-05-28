@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Capture — Face Attendance</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            min-height: 100vh;
+            padding: 30px 20px;
+            background: url('https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=2072&auto=format&fit=crop') center/cover no-repeat fixed;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 28px;
+            width: 100%;
+            max-width: 1100px;
+        }
+        .back-btn {
+            width: auto;
+            padding: 10px 20px;
+            font-size: 14px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .back-btn:hover { background: rgba(255,255,255,0.2); transform: translateY(-2px); }
+        .page-title {
+            font-size: 26px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #fff;
+            text-shadow: 0 2px 15px rgba(139,92,246,0.6);
+            flex: 1;
+        }
+
+        .capture-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 24px;
+            width: 100%;
+            max-width: 1100px;
+        }
+        @media (max-width: 900px) { .capture-grid { grid-template-columns: 1fr; } }
+
+        .feed-panel {
+            background: rgba(15,23,42,0.75);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(16px);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 18px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Camera area wrapper */
+        .cam-area {
+            position: relative;
+            width: 100%;
+            max-width: 640px;
+            min-height: 360px;
+            border-radius: 14px;
+            overflow: hidden;
+            background: #000;
+            border: 2px solid rgba(139,92,246,0.45);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+        }
+
+        /* Placeholder */
+        .cam-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            color: rgba(255,255,255,0.4);
+            background: rgba(0,0,0,0.6);
+            transition: opacity 0.4s;
+        }
+        .cam-placeholder i { font-size: 56px; color: rgba(139,92,246,0.5); }
+        .cam-placeholder p { font-size: 14px; letter-spacing: 1px; }
+        .cam-placeholder.hidden { opacity: 0; pointer-events: none; }
+
+        /* Loading spinner */
+        .cam-loading {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: rgba(0,0,0,0.75);
+            z-index: 5;
+        }
+        .cam-loading.show { display: flex; }
+        .spinner {
+            width: 52px; height: 52px;
+            border: 4px solid rgba(139,92,246,0.2);
+            border-top-color: #8b5cf6;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .cam-loading p { font-size: 13px; color: rgba(255,255,255,0.6); letter-spacing: 1px; }
+
+        /* Live MJPEG feed */
+        #live-feed {
+            width: 100%;
+            min-height: 360px;
+            object-fit: cover;
+            display: none;
+        }
+
+        /* Progress bar */
+        .prog-track {
+            width: 100%;
+            max-width: 640px;
+            height: 8px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 99px;
+            overflow: hidden;
+            display: none;
+        }
+        .prog-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #6d28d9, #8b5cf6, #a78bfa);
+            transition: width 1s linear;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 18px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: rgba(139,92,246,0.15);
+            border: 1px solid rgba(139,92,246,0.35);
+            color: #a78bfa;
+            transition: all 0.4s;
+        }
+        .pulse-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #a78bfa;
+            animation: pulse-dot 1.2s infinite;
+        }
+        @keyframes pulse-dot {
+            0%,100% { transform:scale(1); opacity:1; }
+            50%      { transform:scale(1.5); opacity:0.6; }
+        }
+
+        .start-btn {
+            width: 100%;
+            max-width: 640px;
+            padding: 16px;
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, #7c3aed, #6d28d9);
+            box-shadow: 0 10px 20px rgba(109,40,217,0.4);
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .start-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(109,40,217,0.5); }
+        .start-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+        .info-panel { display: flex; flex-direction: column; gap: 20px; }
+        .glass-card {
+            background: rgba(15,23,42,0.75);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 18px;
+            backdrop-filter: blur(16px);
+            padding: 22px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+        .glass-card h3 {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #a78bfa;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            font-size: 13px;
+            color: rgba(255,255,255,0.5);
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-row strong { color: #a78bfa; }
+
+        #present-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+        #present-list li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(139,92,246,0.1);
+            border: 1px solid rgba(139,92,246,0.25);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            animation: slideIn 0.4s ease;
+        }
+        @keyframes slideIn {
+            from { opacity:0; transform:translateX(12px); }
+            to   { opacity:1; transform:translateX(0); }
+        }
+        .avatar {
+            width: 32px; height: 32px; border-radius: 50%;
+            background: linear-gradient(135deg,#6d28d9,#8b5cf6);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; font-weight: 800; flex-shrink: 0;
+        }
+
+        /* Legend */
+        .legend { display: flex; flex-direction: column; gap: 8px; }
+        .legend-item { display: flex; align-items: center; gap: 10px; font-size: 12px; color: rgba(255,255,255,0.6); }
+        .legend-box { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; border: 2px solid; }
+        .legend-green  { background: rgba(0,200,60,0.2);  border-color: #00c83c; }
+        .legend-red    { background: rgba(220,0,0,0.2);   border-color: #dc0000; }
+        .legend-yellow { background: rgba(255,180,0,0.2); border-color: #ffb400; }
+
+        /* Done overlay */
+        #done-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+        }
+        #done-overlay.show { display: flex; }
+        .done-card {
+            background: rgba(15,23,42,0.95);
+            border: 1px solid rgba(139,92,246,0.4);
+            border-radius: 24px;
+            padding: 48px 40px;
+            text-align: center;
+            max-width: 480px;
+            width: 90%;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+            animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes popIn {
+            from { opacity:0; transform:scale(0.85); }
+            to   { opacity:1; transform:scale(1); }
+        }
+        .done-icon { font-size: 64px; color: #34d399; margin-bottom: 16px; animation: bounceIn 0.6s ease; }
+        @keyframes bounceIn { 0%{transform:scale(0)} 60%{transform:scale(1.2)} 100%{transform:scale(1)} }
+        .done-title { font-size: 26px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+        .done-sub   { color: rgba(255,255,255,0.55); font-size: 14px; margin-bottom: 24px; }
+        .done-stats { display:flex; gap:16px; justify-content:center; margin-bottom:24px; }
+        .stat-box { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px 20px; text-align:center; }
+        .stat-box .stat-num { font-size:28px; font-weight:900; color:#a78bfa; }
+        .stat-box .stat-lbl { font-size:11px; color:rgba(255,255,255,0.4); letter-spacing:1px; text-transform:uppercase; margin-top:2px; }
+        .done-actions { display:flex; flex-direction:column; gap:12px; }
+        .dl-btn { padding:15px; font-size:15px; font-weight:700; color:#fff; background:linear-gradient(135deg,#6d28d9,#8b5cf6); box-shadow:0 8px 20px rgba(109,40,217,0.4); border-radius:12px; border:none; cursor:pointer; transition:all 0.3s; }
+        .dl-btn:hover { background:linear-gradient(135deg,#7c3aed,#a78bfa); transform:translateY(-2px); }
+        .home-btn { padding:14px; font-size:14px; font-weight:600; color:rgba(255,255,255,0.7); background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:12px; cursor:pointer; transition:all 0.3s; }
+        .home-btn:hover { background:rgba(255,255,255,0.12); }
+        .absentee-section { margin-top:16px; text-align:left; }
+        .absentee-section h4 { font-size:12px; color:#f87171; margin-bottom:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+        #done-absentees { list-style:none; max-height:120px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+        #done-absentees li { font-size:13px; color:rgba(255,255,255,0.65); background:rgba(239,68,68,0.1); border-radius:8px; padding:7px 12px; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="page-header">
+    <a href="/dashboard" style="text-decoration:none;">
+        <button class="back-btn"><i class="fa-solid fa-arrow-left" style="margin-right:8px;"></i>Dashboard</button>
+    </a>
+    <div class="page-title">
+        <i class="fa-solid fa-video" style="margin-right:10px;color:#a78bfa;"></i>
+        Video Capture
+    </div>
+</div>
+
+<!-- Main grid -->
+<div class="capture-grid">
+
+    <!-- Left: Feed -->
+    <div class="feed-panel fade-in-section">
+        <div class="status-badge" id="status-badge">
+            <div class="pulse-dot" id="pulse-dot"></div>
+            <span id="status-text">Click Start to begin...</span>
+        </div>
+
+        <!-- Camera area with layered states -->
+        <div class="cam-area" id="cam-area">
+            <!-- 1. Idle placeholder -->
+            <div class="cam-placeholder" id="cam-placeholder">
+                <i class="fa-solid fa-video"></i>
+                <p>Camera ready — click Start Recording</p>
+            </div>
+
+            <!-- 2. Loading spinner while camera opens -->
+            <div class="cam-loading" id="cam-loading">
+                <div class="spinner"></div>
+                <p>Opening camera...</p>
+            </div>
+
+            <!-- 3. MJPEG feed -->
+            <img id="live-feed" src="" alt="Live Camera Feed">
+        </div>
+
+        <!-- Progress bar -->
+        <div class="prog-track" id="prog-track">
+            <div class="prog-fill" id="prog-fill"></div>
+        </div>
+
+        <button class="start-btn" id="start-btn" onclick="startCapture()">
+            <i class="fa-solid fa-circle-dot" style="margin-right:10px;"></i>Start Recording (30s)
+        </button>
+    </div>
+
+    <!-- Right: Info -->
+    <div class="info-panel fade-in-section">
+
+        <!-- Session info -->
+        <div class="glass-card">
+            <h3><i class="fa-solid fa-chart-line"></i> Session Info</h3>
+            <div class="info-row">Mode <strong>Automatic (30s)</strong></div>
+            <div class="info-row">Status <strong id="info-status">Idle</strong></div>
+            <div class="info-row">Time remaining <strong id="info-time" style="color:#a78bfa;">30s</strong></div>
+            <div class="info-row">Detected <strong id="info-count" style="color:#34d399;">0</strong></div>
+        </div>
+
+        <!-- Present list -->
+        <div class="glass-card">
+            <h3><i class="fa-solid fa-user-check"></i> Marked Present</h3>
+            <ul id="present-list">
+                <li id="placeholder-li" style="background:none;border:none;color:rgba(255,255,255,0.3);font-size:13px;justify-content:center;">
+                    Waiting for faces...
+                </li>
+            </ul>
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:rgba(255,255,255,0.4);text-align:right;">
+                Count: <strong id="present-count" style="color:#a78bfa;">0</strong>
+            </div>
+        </div>
+
+        <!-- Box colour legend -->
+        <div class="glass-card">
+            <h3><i class="fa-solid fa-palette"></i> Box Legend</h3>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-box legend-green"></div>
+                    <span><strong style="color:#4ade80;">Green</strong> — Identified person</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box legend-red"></div>
+                    <span><strong style="color:#f87171;">Red</strong> — Unknown / unrecognised</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-box legend-yellow"></div>
+                    <span><strong style="color:#fbbf24;">Yellow</strong> — Scanning...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="glass-card">
+            <h3><i class="fa-solid fa-circle-info"></i> How It Works</h3>
+            <ul style="list-style:none;display:flex;flex-direction:column;gap:12px;">
+                <li style="display:flex;gap:12px;font-size:13px;color:rgba(255,255,255,0.65);">
+                    <div style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#6d28d9,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">1</div>
+                    Click <strong style="color:#a78bfa;">&nbsp;Start Recording</strong>
+                </li>
+                <li style="display:flex;gap:12px;font-size:13px;color:rgba(255,255,255,0.65);">
+                    <div style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#6d28d9,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">2</div>
+                    Stand in front — look directly at camera
+                </li>
+                <li style="display:flex;gap:12px;font-size:13px;color:rgba(255,255,255,0.65);">
+                    <div style="width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,#6d28d9,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">3</div>
+                    Session stops automatically — CSV downloads &amp; emails are sent
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Done Overlay -->
+<div id="done-overlay">
+    <div class="done-card">
+        <div class="done-icon"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="done-title">Session Complete!</div>
+        <div class="done-sub">Attendance saved &amp; absence notifications sent.</div>
+
+        <div class="done-stats">
+            <div class="stat-box">
+                <div class="stat-num" id="done-present">0</div>
+                <div class="stat-lbl">Present</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-num" id="done-absent" style="color:#f87171;">0</div>
+                <div class="stat-lbl">Absent</div>
+            </div>
+        </div>
+
+        <div class="absentee-section" id="absentee-section" style="display:none;">
+            <h4><i class="fa-solid fa-envelope" style="margin-right:6px;"></i>Notified Absentees</h4>
+            <ul id="done-absentees"></ul>
+        </div>
+
+        <div class="done-actions" style="margin-top:24px;">
+            <button class="dl-btn" onclick="downloadReport()">
+                <i class="fa-solid fa-download" style="margin-right:10px;"></i>Download Attendance CSV
+            </button>
+            <button class="home-btn" onclick="window.location.href='/dashboard'">
+                <i class="fa-solid fa-house" style="margin-right:10px;"></i>Back to Dashboard
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    var DURATION     = 30;          // seconds (server auto-stops at 30s)
+    var elapsed      = 0;
+    var remaining    = DURATION;
+    var ticker       = null;
+    var namePoller   = null;
+    var statusPoller = null;
+    var isRunning    = false;
+    var known        = new Set();
+    var feedVisible  = false;
+
+    function setBadge(bg, bc, color, dot, text) {
+        var badge = document.getElementById("status-badge");
+        badge.style.background   = bg;
+        badge.style.borderColor  = bc;
+        badge.style.color        = color;
+        document.getElementById("pulse-dot").style.background = dot;
+        document.getElementById("status-text").textContent    = text;
+    }
+
+    function startCapture() {
+        if (isRunning) return;
+        isRunning = true;
+
+        document.getElementById("start-btn").disabled = true;
+        document.getElementById("prog-track").style.display = "block";
+        document.getElementById("info-status").textContent = "Opening camera...";
+
+        // Show spinner, hide placeholder
+        document.getElementById("cam-placeholder").classList.add("hidden");
+        document.getElementById("cam-loading").classList.add("show");
+
+        setBadge("rgba(139,92,246,0.15)", "rgba(139,92,246,0.35)", "#a78bfa", "#a78bfa", "Opening camera...");
+
+        // Load MJPEG stream
+        var img = document.getElementById("live-feed");
+
+        img.onload = function () {
+            if (!feedVisible) {
+                feedVisible = true;
+                document.getElementById("cam-loading").classList.remove("show");
+                img.style.display = "block";
+                setBadge("rgba(239,68,68,0.15)", "rgba(239,68,68,0.35)", "#f87171", "#f87171", "Recording...");
+                document.getElementById("info-status").textContent = "Recording";
+            }
+        };
+
+        img.src = "/video_feed_30s?" + Date.now();
+
+        // Progress + countdown ticker
+        ticker = setInterval(function () {
+            elapsed++;
+            remaining = Math.max(0, DURATION - elapsed);
+            var pct = Math.min(elapsed / DURATION, 1);
+            document.getElementById("prog-fill").style.width = (pct * 100) + "%";
+            document.getElementById("info-time").textContent = remaining + "s";
+            if (elapsed >= DURATION) clearInterval(ticker);
+        }, 1000);
+
+        // Poll names every 1.5 s
+        namePoller = setInterval(pollNames, 1500);
+
+        // Poll /video_status — wait for server to signal done
+        statusPoller = setInterval(checkStatus, 2000);
+    }
+
+    function pollNames() {
+        fetch("/recognized_names")
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                d.names.forEach(function (name) {
+                    if (!known.has(name)) { known.add(name); addPresent(name); }
+                });
+            })
+            .catch(function () {});
+    }
+
+    function addPresent(name) {
+        var list = document.getElementById("present-list");
+        var ph   = document.getElementById("placeholder-li");
+        if (ph) ph.remove();
+
+        var li = document.createElement("li");
+        li.innerHTML =
+            '<div class="avatar">' + name.charAt(0).toUpperCase() + '</div>' +
+            '<span>' + name.replace(/_/g," ").replace(/\b\w/g, function(c){return c.toUpperCase();}) + '</span>' +
+            '<i class="fa-solid fa-circle-check" style="margin-left:auto;color:#a78bfa;"></i>';
+        list.appendChild(li);
+        document.getElementById("present-count").textContent = known.size;
+        document.getElementById("info-count").textContent    = known.size;
+    }
+
+    function checkStatus() {
+        fetch("/video_status")
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.done) {
+                    clearInterval(ticker);
+                    clearInterval(namePoller);
+                    clearInterval(statusPoller);
+                    showDoneOverlay(d.absentees || []);
+                }
+            })
+            .catch(function () {});
+    }
+
+    function showDoneOverlay(absentees) {
+        document.getElementById("live-feed").src = "";
+        document.getElementById("prog-fill").style.width = "100%";
+        document.getElementById("info-time").textContent = "0s";
+
+        setBadge("rgba(16,185,129,0.15)", "rgba(16,185,129,0.35)", "#34d399", "#34d399", "Complete!");
+        document.getElementById("info-status").textContent = "Done";
+
+        document.getElementById("done-present").textContent = known.size;
+        document.getElementById("done-absent").textContent  = absentees.length;
+
+        if (absentees.length > 0) {
+            document.getElementById("absentee-section").style.display = "block";
+            var ul = document.getElementById("done-absentees");
+            absentees.forEach(function (n) {
+                var li = document.createElement("li");
+                li.innerHTML = '<i class="fa-solid fa-envelope" style="margin-right:8px;color:#f87171;"></i>' +
+                               n.charAt(0).toUpperCase() + n.slice(1);
+                ul.appendChild(li);
+            });
+        }
+
+        document.getElementById("done-overlay").classList.add("show");
+    }
+
+    function downloadReport() {
+        window.location.href = "/video_download";
+    }
+</script>
+</body>
+</html>

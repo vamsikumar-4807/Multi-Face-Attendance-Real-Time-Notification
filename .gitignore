@@ -1,7 +1,34 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Model / Training artifacts
 *.pkl
+*.pickle
+trainer/face_encodings.pickle
+
+# Data files
 *.csv
 *.db
+
+# Environment secrets
 .env
+.env.*
+
+# IDE
 .vscode/
+.idea/
+
+# Dataset images (large binary files)
+dataset/
+
+# OS
+.DS_Store
+Thumbs.db
