@@ -5,10 +5,17 @@ import threading
 from flask import (Flask, render_template, request, redirect,   # type: ignore
                    session, send_file, Response, jsonify)
 
+# Load .env file if present (for local development)
+try:
+    from dotenv import load_dotenv  # type: ignore
+    load_dotenv()
+except ImportError:
+    pass
+
 import attendance   # attendance.py  (unified photo + video module)
 
 app = Flask(__name__)
-app.secret_key = "vamsi_secret_key"
+app.secret_key = os.environ.get("SECRET_KEY", "vamsi_attendance_secret_2024")
 
 # ─── Database ─────────────────────────────────────────────────────────────────
 
@@ -234,9 +241,10 @@ def logout():
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
     app.run(
         host="0.0.0.0",
         port=port,
-        debug=True,
+        debug=debug_mode,
         use_reloader=False   # keep globals in ONE process
     )

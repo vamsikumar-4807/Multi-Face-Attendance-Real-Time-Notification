@@ -1,131 +1,132 @@
-# 🎯 Intelligent Multi Face-Attendance Real Time Notification System
+# 🎓 Face Attendance System
 
-> A real-time, AI-powered face recognition attendance system with automated email notifications, live video capture, and a Flask web dashboard.
-
----
-
-## 📌 Overview
-
-This system uses advanced face recognition to automatically detect and identify multiple individuals in real time, mark their attendance, and instantly send email notifications — all through a sleek web interface.
+A **real-time face recognition attendance system** built with Python, Flask, OpenCV and `face_recognition`.
+Automatically marks attendance, streams live video, and sends **email notifications** to absent students.
 
 ---
 
 ## 🚀 Features
 
-- 🔍 **Multi-Face Real-Time Detection** — Detects and identifies multiple faces simultaneously using OpenCV & face_recognition
-- ✅ **Automatic Attendance Marking** — Marks attendance upon recognition and logs timestamps
-- 📧 **Real-Time Email Notifications** — Sends instant email alerts for attendance events using SMTP
-- 📸 **Photo & Video Capture** — Capture face data via webcam for training new individuals
-- 🧠 **Model Training Pipeline** — Train the recognition model on newly added faces with one click
-- 📊 **Web Dashboard** — Flask-powered dashboard to view, manage, and export attendance records
-- 🔐 **User Authentication** — Secure login/register system with SQLite backend
+- 🎥 Live MJPEG webcam stream with face detection & recognition
+- ✅ Auto-marks attendance with timestamp to `attendance.csv`
+- 📧 Sends email alerts to absent students via Gmail
+- 🔐 User auth (register / login / logout) backed by SQLite
+- 📥 Download attendance CSV after each session
+- 🌐 **Accessible publicly via ngrok** — share a live URL with anyone
 
 ---
 
-## 🛠️ Technologies Used
+## ⚙️ Local Setup
 
-| Technology | Purpose |
-|---|---|
-| Python 3.11 | Core language |
-| Flask | Web framework & routing |
-| OpenCV (`cv2`) | Real-time video processing & face detection |
-| `face_recognition` | Deep learning-based face encoding & matching |
-| SQLite | User authentication database |
-| SMTP (smtplib) | Email notification system |
-| HTML/CSS/JavaScript | Frontend UI & live camera feed |
-
----
-
-## 📂 Project Structure
-
-```
-Intelligent-Multi-Face-Attendance-Real-Time-Notification-System/
-│
-├── app.py                  # Main Flask application & routing
-├── attendance.py           # Core face recognition & attendance logic
-├── attendance_30s.py       # Periodic attendance check module
-├── capture.py              # Face capture script for dataset creation
-├── train.py                # Model training pipeline
-├── mail_notify.py          # Email notification handler
-├── test_recog.py           # Recognition testing utility
-├── verify_encodings.py     # Encoding verification tool
-│
-├── templates/              # HTML templates (Jinja2)
-│   ├── dashboard.html
-│   ├── capture.html
-│   └── capture_video.html
-│
-├── static/                 # CSS, JS, and static assets
-├── trainer/                # Stores trained face encodings
-├── dataset/                # Face image dataset (not tracked in git)
-│
-├── requirements.txt        # Python dependencies
-├── Procfile                # Deployment configuration
-└── README.md
-```
-
----
-
-## ▶️ How to Run Locally
-
-### 1. Clone the Repository
+### 1. Clone the repo
 ```bash
-git clone https://github.com/vamsikumar-4807/intelligent-multi-face-attendance-real-time-notification-system.git
-cd intelligent-multi-face-attendance-real-time-notification-system
+git clone https://github.com/YOUR_USERNAME/face-attendance-web.git
+cd face-attendance-web
 ```
 
-### 2. Create & Activate Virtual Environment
+### 2. Create a virtual environment
 ```bash
 python -m venv .venv
-.venv\Scripts\activate   # Windows
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # Mac/Linux
 ```
 
-### 3. Install Dependencies
+### 3. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure Email Notifications
-Create a `.env` file and add your SMTP credentials:
-```
-EMAIL_SENDER=your_email@gmail.com
-EMAIL_PASSWORD=your_app_password
-```
+> ⚠️ `face_recognition` requires `dlib` which needs **CMake + C++ Build Tools**.
+> If install fails, run: `pip install cmake` first, then retry.
 
-### 5. Run the Application
+### 4. Set up environment variables
+```bash
+copy .env.example .env
+```
+Edit `.env` and fill in your Gmail App Password.
+
+### 5. Run the app
 ```bash
 python app.py
 ```
+Open [http://localhost:5000](http://localhost:5000)
 
-### 6. Open in Browser
+---
+
+## 🌐 Share a Public URL (ngrok)
+
+> This app uses a **physical webcam**, so it must run on your local machine.
+> Use ngrok to expose it as a public HTTPS URL instantly — no server needed.
+
+### Step 1 — Install ngrok
+Download from [https://ngrok.com/download](https://ngrok.com/download), unzip, and place `ngrok.exe` in the project folder **or** add to PATH.
+
+Sign up free at [https://ngrok.com](https://ngrok.com) and run:
+```bash
+ngrok config add-authtoken YOUR_TOKEN_HERE
 ```
-http://127.0.0.1:5000
+
+### Step 2 — Launch everything with one click
+```
+Double-click: run_app.bat
+```
+This automatically:
+1. Activates your virtual environment
+2. Starts the Flask app
+3. Opens an ngrok tunnel
+4. Shows your public URL in the terminal (e.g. `https://abc123.ngrok-free.app`)
+
+### Step 3 — Share the URL
+Copy the `Forwarding` URL from the ngrok output and share it with anyone!
+
+---
+
+## 📁 Project Structure
+
+```
+face_attendance_web/
+├── app.py                  # Flask routes & server
+├── attendance.py           # Face recognition engine (multi-threaded)
+├── mail_notify.py          # Absent student email notifications
+├── train.py                # Train face encodings from dataset/
+├── capture.py              # Utility: capture training images
+├── students.csv            # Student name + email list
+├── trainer/
+│   └── face_encodings.pickle  # Trained face model (committed)
+├── templates/              # HTML pages
+├── static/                 # CSS, JS, images
+├── requirements.txt
+├── Procfile
+├── run_app.bat             # One-click launcher (Windows)
+└── .env.example            # Environment variable template
 ```
 
 ---
 
-## 🧑‍🏫 Adding New Students
+## 📧 Gmail App Password Setup
 
-1. Go to the **Capture** page in the dashboard
-2. Enter the student's name and take photos via webcam
-3. Navigate to **Train** to retrain the recognition model
-4. The student will now be recognized and their attendance marked automatically
-
----
-
-## 📧 Email Notification Setup
-
-The system uses Gmail SMTP to send real-time attendance alerts. Configure the email-to-name mapping in `mail_notify.py` for each registered individual.
+1. Go to [myaccount.google.com](https://myaccount.google.com)
+2. Security → 2-Step Verification → **App passwords**
+3. Create a password for "Mail"
+4. Paste it into `.env` as `SENDER_PASSWORD`
 
 ---
 
-## 👨‍💻 Author
+## 🛠️ Tech Stack
 
-**Vamsi Kumar**  
-GitHub: [vamsikumar-4807](https://github.com/vamsikumar-4807)
+| Layer | Technology |
+|---|---|
+| Backend | Python 3.10+, Flask |
+| Face Recognition | `face_recognition` (dlib), OpenCV |
+| Database | SQLite |
+| Email | smtplib (Gmail SMTP) |
+| Public URL | ngrok |
+| Production server | gunicorn |
 
 ---
 
-## 📜 License
+## ⚠️ Why Not Render / Heroku / Railway?
 
-This project is for educational purposes.
+This app requires a **physical webcam** — no cloud server has one.
+It also uses `face_recognition` (dlib) which exceeds free-tier RAM limits.
+**ngrok is the correct and best solution** for this type of application.

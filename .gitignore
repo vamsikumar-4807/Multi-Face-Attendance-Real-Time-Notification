@@ -9,18 +9,21 @@ __pycache__/
 venv/
 env/
 
-# Model / Training artifacts
-*.pkl
-*.pickle
-trainer/face_encodings.pickle
+# Model / Training artifacts (large files - regenerate locally)
+trainer/labels.pickle
+trainer/model.yml
 
-# Data files
+# NOTE: face_encodings.pickle IS included in git so the demo works
+# trainer/face_encodings.pickle  <-- intentionally NOT ignored
+
+# Data files (runtime-generated, not needed in repo)
 *.csv
 *.db
 
 # Environment secrets
 .env
 .env.*
+!.env.example
 
 # IDE
 .vscode/
